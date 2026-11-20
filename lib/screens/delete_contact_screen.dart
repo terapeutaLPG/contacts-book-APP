@@ -5,23 +5,24 @@ import '../models/contact.dart';
 import '../widgets/contact_book_scaffold.dart';
 
 class DeleteContactScreen extends StatefulWidget {
-  const DeleteContactScreen({super.key});
+  const DeleteContactScreen({super.key, this.database});
+
+  final ContactDatabase? database;
 
   @override
   State<DeleteContactScreen> createState() => _DeleteContactScreenState();
 }
 
 class _DeleteContactScreenState extends State<DeleteContactScreen> {
-  late Future<List<Contact>> _contacts;
+  late final ContactDatabase _database;
+  late final Stream<List<Contact>> _contacts;
+  bool _isDeleting = false;
 
   @override
   void initState() {
     super.initState();
-    _loadContacts();
-  }
-
-  void _loadContacts() {
-    _contacts = ContactDatabase.instance.getContacts();
+    _database = widget.database ?? ContactDatabase.instance;
+    _contacts = _database.watchContacts();
   }
 
   Future<void> _askToDelete(Contact contact) async {
@@ -49,13 +50,28 @@ class _DeleteContactScreenState extends State<DeleteContactScreen> {
       return;
     }
 
-    await ContactDatabase.instance.deleteContact(contact.id!);
-    if (!mounted) {
-      return;
+    setState(() => _isDeleting = true);
+    try {
+      final deletedRows = await _database.deleteContact(contact.id!);
+      if (!mounted) {
+        return;
+      }
+      final message = deletedRows == 0
+          ? 'Kontakt nie istnieje'
+          : 'Kontakt został usunięty';
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Nie udało się usunąć kontaktu')),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isDeleting = false);
+      }
     }
-    setState(_loadContacts);
-    ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('Kontakt został usunięty')));
   }
 
   @override
@@ -63,8 +79,8 @@ class _DeleteContactScreenState extends State<DeleteContactScreen> {
     return ContactBookScaffold(
       title: 'Usuń osobę',
       currentIndex: 2,
-      body: FutureBuilder<List<Contact>>(
-        future: _contacts,
+      body: StreamBuilder<List<Contact>>(
+        stream: _contacts,
         builder: (context, snapshot) {
           if (snapshot.connectionState != ConnectionState.done) {
             return const Center(child: CircularProgressIndicator());
@@ -89,7 +105,7 @@ class _DeleteContactScreenState extends State<DeleteContactScreen> {
                   title: Text(contact.fullName),
                   subtitle: Text(contact.phoneNumber),
                   trailing: IconButton(
-                    onPressed: () => _askToDelete(contact),
+                    onPressed: _isDeleting ? null : () => _askToDelete(contact),
                     icon: const Icon(Icons.delete_outline),
                     tooltip: 'Usuń kontakt',
                   ),
