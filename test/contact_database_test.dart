@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ksiazka_kontaktow/database/contact_database.dart';
 import 'package:ksiazka_kontaktow/models/contact.dart';
@@ -42,6 +44,24 @@ void main() {
 
     expect(deletedRows, 1);
     expect(contacts, isEmpty);
+  });
+
+  test('strumień odświeża listę po dodaniu i usunięciu', () async {
+    final updates = StreamIterator(contactDatabase.watchContacts());
+    expect(await updates.moveNext(), isTrue);
+    expect(updates.current, isEmpty);
+
+    final addedUpdate = updates.moveNext();
+    final id = await contactDatabase.addContact(_contact('Anna', 'Nowak'));
+    expect(await addedUpdate, isTrue);
+    expect(updates.current, hasLength(1));
+
+    final deletedUpdate = updates.moveNext();
+    await contactDatabase.deleteContact(id);
+    expect(await deletedUpdate, isTrue);
+    expect(updates.current, isEmpty);
+
+    await updates.cancel();
   });
 }
 
