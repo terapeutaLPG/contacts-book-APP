@@ -20,10 +20,15 @@ class ContactBookScaffold extends StatelessWidget {
       bottomNavigationBar: NavigationBar(
         selectedIndex: currentIndex ?? 0,
         onDestinationSelected: (index) {
-          if (index == currentIndex) {
+          final route = _routes[index];
+          final currentRoute = ModalRoute.of(context)?.settings.name;
+          if (index == currentIndex && currentRoute == route) {
             return;
           }
-          Navigator.of(context).pushNamed(_routes[index]);
+          Navigator.of(context).pushNamedAndRemoveUntil(
+            route,
+            (existingRoute) => existingRoute.isFirst,
+          );
         },
         destinations: const [
           NavigationDestination(

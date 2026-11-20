@@ -6,7 +6,9 @@ import '../validation/contact_validator.dart';
 import '../widgets/contact_book_scaffold.dart';
 
 class AddContactScreen extends StatefulWidget {
-  const AddContactScreen({super.key});
+  const AddContactScreen({super.key, this.database});
+
+  final ContactDatabase? database;
 
   @override
   State<AddContactScreen> createState() => _AddContactScreenState();
@@ -63,7 +65,7 @@ class _AddContactScreenState extends State<AddContactScreen> {
     );
 
     try {
-      await ContactDatabase.instance.addContact(contact);
+      await (widget.database ?? ContactDatabase.instance).addContact(contact);
       if (!mounted) {
         return;
       }

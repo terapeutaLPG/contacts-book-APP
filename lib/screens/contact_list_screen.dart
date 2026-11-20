@@ -6,19 +6,21 @@ import '../widgets/contact_book_scaffold.dart';
 import 'contact_details_screen.dart';
 
 class ContactListScreen extends StatefulWidget {
-  const ContactListScreen({super.key});
+  const ContactListScreen({super.key, this.database});
+
+  final ContactDatabase? database;
 
   @override
   State<ContactListScreen> createState() => _ContactListScreenState();
 }
 
 class _ContactListScreenState extends State<ContactListScreen> {
-  late Future<List<Contact>> _contacts;
+  late final Stream<List<Contact>> _contacts;
 
   @override
   void initState() {
     super.initState();
-    _contacts = ContactDatabase.instance.getContacts();
+    _contacts = (widget.database ?? ContactDatabase.instance).watchContacts();
   }
 
   @override
@@ -26,10 +28,11 @@ class _ContactListScreenState extends State<ContactListScreen> {
     return ContactBookScaffold(
       title: 'Lista osób',
       currentIndex: 1,
-      body: FutureBuilder<List<Contact>>(
-        future: _contacts,
+      body: StreamBuilder<List<Contact>>(
+        stream: _contacts,
         builder: (context, snapshot) {
-          if (snapshot.connectionState != ConnectionState.done) {
+          if (snapshot.connectionState == ConnectionState.waiting &&
+              !snapshot.hasData) {
             return const Center(child: CircularProgressIndicator());
           }
           if (snapshot.hasError) {

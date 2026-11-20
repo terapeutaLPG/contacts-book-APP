@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:path/path.dart' as path;
 import 'package:sqflite/sqflite.dart';
 
@@ -13,6 +15,7 @@ class ContactDatabase {
 
   final DatabaseFactory _factory;
   final String? _databasePath;
+  final StreamController<void> _changes = StreamController<void>.broadcast();
   Database? _database;
 
   Future<Database> get database async {
@@ -46,7 +49,9 @@ class ContactDatabase {
 
   Future<int> addContact(Contact contact) async {
     final database = await this.database;
-    return database.insert('contacts', contact.toMap());
+    final id = await database.insert('contacts', contact.toMap());
+    _changes.add(null);
+    return id;
   }
 
   Future<List<Contact>> getContacts() async {
@@ -60,11 +65,27 @@ class ContactDatabase {
 
   Future<int> deleteContact(int id) async {
     final database = await this.database;
-    return database.delete('contacts', where: 'id = ?', whereArgs: [id]);
+    final deletedRows = await database.delete(
+      'contacts',
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+    if (deletedRows > 0) {
+      _changes.add(null);
+    }
+    return deletedRows;
+  }
+
+  Stream<List<Contact>> watchContacts() async* {
+    yield await getContacts();
+    await for (final _ in _changes.stream) {
+      yield await getContacts();
+    }
   }
 
   Future<void> close() async {
     await _database?.close();
     _database = null;
+    await _changes.close();
   }
 }
