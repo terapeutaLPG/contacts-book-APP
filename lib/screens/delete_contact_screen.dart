@@ -82,7 +82,8 @@ class _DeleteContactScreenState extends State<DeleteContactScreen> {
       body: StreamBuilder<List<Contact>>(
         stream: _contacts,
         builder: (context, snapshot) {
-          if (snapshot.connectionState != ConnectionState.done) {
+          if (snapshot.connectionState == ConnectionState.waiting &&
+              !snapshot.hasData) {
             return const Center(child: CircularProgressIndicator());
           }
           if (snapshot.hasError) {

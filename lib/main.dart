@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'database/contact_database.dart';
 import 'screens/add_contact_screen.dart';
 import 'screens/contact_list_screen.dart';
 import 'screens/delete_contact_screen.dart';
@@ -11,7 +12,9 @@ void main() {
 }
 
 class ContactBookApp extends StatelessWidget {
-  const ContactBookApp({super.key});
+  const ContactBookApp({super.key, this.database});
+
+  final ContactDatabase? database;
 
   @override
   Widget build(BuildContext context) {
@@ -25,9 +28,9 @@ class ContactBookApp extends StatelessWidget {
       initialRoute: '/',
       routes: {
         '/': (context) => const HomeScreen(),
-        '/add': (context) => const AddContactScreen(),
-        '/list': (context) => const ContactListScreen(),
-        '/delete': (context) => const DeleteContactScreen(),
+        '/add': (context) => AddContactScreen(database: database),
+        '/list': (context) => ContactListScreen(database: database),
+        '/delete': (context) => DeleteContactScreen(database: database),
       },
     );
   }
