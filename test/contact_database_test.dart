@@ -46,7 +46,7 @@ void main() {
     expect(contacts, isEmpty);
   });
 
-  test('strumień odświeża listę po dodaniu i usunięciu', () async {
+  test('strumień odświeża listę po dodaniu, edycji i usunięciu', () async {
     final updates = StreamIterator(contactDatabase.watchContacts());
     expect(await updates.moveNext(), isTrue);
     expect(updates.current, isEmpty);
@@ -56,11 +56,23 @@ void main() {
     expect(await addedUpdate, isTrue);
     expect(updates.current, hasLength(1));
 
+    final edited = Contact.fromMap({
+      ...updates.current.single.toMap(),
+      'last_name': 'Kowalska',
+    });
+    final editUpdate = updates.moveNext();
+    expect(await contactDatabase.updateContact(edited), 1);
+    expect(await editUpdate, isTrue);
+    expect(updates.current.single.fullName, 'Anna Kowalska');
+    expect(updates.current.single.id, id);
+
     final deletedUpdate = updates.moveNext();
     await contactDatabase.deleteContact(id);
     expect(await deletedUpdate, isTrue);
     expect(updates.current, isEmpty);
 
+    expect(await contactDatabase.updateContact(edited), 0);
+    expect(await contactDatabase.getContacts(), isEmpty);
     await updates.cancel();
   });
 }

@@ -8,7 +8,7 @@ Prosta aplikacja Flutter na Androida przygotowana na ćwiczenia 4 i 5 z przedmio
 - walidacja wymaganych pól, adresu e-mail, numeru telefonu i daty urodzenia,
 - odrzucanie przyszłych i nieprawidłowych dat,
 - trwały zapis kontaktów w lokalnej bazie SQLite,
-- lista zapisanych osób i ekran szczegółów,
+- lista zapisanych osób, ekran szczegółów i edycja wszystkich pól kontaktu,
 - usuwanie osoby po potwierdzeniu,
 - obsługa pustej listy,
 - nawigacja przyciskami ekranu głównego, dolnym paskiem oraz przyciskiem cofania,
@@ -51,4 +51,4 @@ adb install -r build\app\outputs\flutter-apk\app-debug.apk
 
 ## Testy
 
-Testy obejmują walidację wszystkich wymaganych danych, obsługę daty, zapis i usuwanie kontaktów w SQLite oraz podstawową nawigację interfejsu.
+Testy obejmują walidację wszystkich wymaganych danych, obsługę daty, zapis, edycję i usuwanie kontaktów w SQLite oraz podstawową nawigację interfejsu.

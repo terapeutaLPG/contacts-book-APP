@@ -3,6 +3,7 @@ class ContactValidator {
     r'^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$',
   );
   static final RegExp _phonePattern = RegExp(r'^[+]?[0-9][0-9 ()-]{5,19}$');
+  static final RegExp _digits = RegExp(r'[0-9]');
   static final RegExp _datePattern = RegExp(r'^\d{4}-\d{2}-\d{2}$');
 
   static Map<String, String> validate({
@@ -30,7 +31,8 @@ class ContactValidator {
 
     if (phoneNumber.trim().isEmpty) {
       errors['phoneNumber'] = 'Numer telefonu jest wymagany';
-    } else if (!_phonePattern.hasMatch(phoneNumber.trim())) {
+    } else if (!_phonePattern.hasMatch(phoneNumber.trim()) ||
+        _digits.allMatches(phoneNumber).length < 6) {
       errors['phoneNumber'] = 'Podaj prawidłowy numer telefonu';
     }
 
