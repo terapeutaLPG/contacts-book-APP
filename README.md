@@ -36,13 +36,13 @@ Wymagane są Flutter SDK, Android SDK oraz skonfigurowane narzędzia do budowani
 flutter pub get
 flutter analyze
 flutter test
-flutter build apk --debug
+flutter build apk --release
 ```
 
 Gotowy plik APK znajduje się w:
 
 ```text
-build/app/outputs/flutter-apk/app-debug.apk
+build/app/outputs/flutter-apk/app-release.apk
 ```
 
 ## Instalacja przez ADB
@@ -50,7 +50,7 @@ build/app/outputs/flutter-apk/app-debug.apk
 Po włączeniu debugowania USB i podłączeniu urządzenia wykonaj:
 
 ```powershell
-adb install -r build\app\outputs\flutter-apk\app-debug.apk
+adb install -r build\app\outputs\flutter-apk\app-release.apk
 ```
 
 ## Testy
