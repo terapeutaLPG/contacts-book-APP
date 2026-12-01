@@ -9,12 +9,14 @@ class ContactBookScaffold extends StatelessWidget {
     required this.title,
     required this.body,
     this.currentIndex,
+    this.confirmBeforeNavigate,
     this.showHeader = true,
   });
 
   final String title;
   final Widget body;
   final int? currentIndex;
+  final Future<bool> Function()? confirmBeforeNavigate;
   final bool showHeader;
 
   @override
@@ -65,10 +67,19 @@ class ContactBookScaffold extends StatelessWidget {
               TextStyle(color: contactMuted, fontWeight: FontWeight.w700),
             ),
             selectedIndex: currentIndex ?? 0,
-            onDestinationSelected: (index) {
+            onDestinationSelected: (index) async {
               final route = _routes[index];
               final currentRoute = ModalRoute.of(context)?.settings.name;
               if (index == currentIndex && currentRoute == route) {
+                return;
+              }
+              if (confirmBeforeNavigate != null) {
+                final allowed = await confirmBeforeNavigate!();
+                if (!allowed || !context.mounted) {
+                  return;
+                }
+              }
+              if (!context.mounted) {
                 return;
               }
               navigator.pushNamedAndRemoveUntil(
@@ -91,18 +102,28 @@ class ContactBookScaffold extends StatelessWidget {
                       ),
                 label: 'Dodaj',
               ),
-              const NavigationDestination(
-                icon: Icon(Icons.list_outlined, color: contactMuted),
-                selectedIcon: _TabIcon(Icons.list, contactMint, contactMintInk),
+              NavigationDestination(
+                icon: const Icon(Icons.list_outlined, color: contactMuted),
+                selectedIcon: currentIndex == null
+                    ? const Icon(Icons.list_outlined, color: contactMuted)
+                    : const _TabIcon(Icons.list, contactMint, contactMintInk),
                 label: 'Lista',
               ),
-              const NavigationDestination(
-                icon: Icon(Icons.person_remove_outlined, color: contactMuted),
-                selectedIcon: _TabIcon(
-                  Icons.person_remove,
-                  contactPink,
-                  contactPinkInk,
+              NavigationDestination(
+                icon: const Icon(
+                  Icons.person_remove_outlined,
+                  color: contactMuted,
                 ),
+                selectedIcon: currentIndex == null
+                    ? const Icon(
+                        Icons.person_remove_outlined,
+                        color: contactMuted,
+                      )
+                    : const _TabIcon(
+                        Icons.person_remove,
+                        contactPink,
+                        contactPinkInk,
+                      ),
                 label: 'Usuń',
               ),
             ],

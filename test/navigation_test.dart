@@ -21,6 +21,24 @@ void main() {
     expect(find.text('Usuń'), findsOneWidget);
   });
 
+  testWidgets('na ekranie głównym żadna zakładka nie jest zaznaczona', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const ContactBookApp());
+
+    final navigationBar = tester.widget<NavigationBar>(
+      find.byType(NavigationBar),
+    );
+    expect(navigationBar.indicatorColor, Colors.transparent);
+    expect(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.byIcon(Icons.person_add),
+      ),
+      findsNothing,
+    );
+  });
+
   testWidgets('przycisk otwiera ekran dodawania z możliwością cofnięcia', (
     tester,
   ) async {
@@ -57,6 +75,37 @@ void main() {
     await _finishNavigation(tester);
 
     expect(find.text('Zarządzaj swoimi kontaktami'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await database.close();
+  });
+
+  testWidgets('niezapisane dane blokują wyjście z formularza', (tester) async {
+    final database = ContactDatabase(
+      factory: databaseFactoryFfi,
+      databasePath: inMemoryDatabasePath,
+    );
+    await tester.pumpWidget(ContactBookApp(database: database));
+
+    await tester.tap(find.text('Dodaj osobę'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Imię'), 'Anna');
+    await tester.pump();
+
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Odrzucić wprowadzone dane?'), findsOneWidget);
+    await tester.tap(find.widgetWithText(TextButton, 'Zostań'));
+    await tester.pumpAndSettle();
+    expect(find.text('Imię'), findsOneWidget);
+
+    await tester.tap(find.text('Lista'));
+    await tester.pumpAndSettle();
+    expect(find.text('Odrzucić wprowadzone dane?'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Odrzuć'));
+    await _finishNavigation(tester);
+    expect(find.text('Lista osób'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
     await database.close();

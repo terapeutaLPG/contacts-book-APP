@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'database/contact_database.dart';
 import 'screens/add_contact_screen.dart';
@@ -22,6 +23,9 @@ class ContactBookApp extends StatelessWidget {
     return MaterialApp(
       title: 'Książka kontaktów',
       debugShowCheckedModeBanner: false,
+      locale: const Locale('pl'),
+      supportedLocales: const [Locale('pl')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       theme: contactBookTheme(),
       initialRoute: '/',
       routes: {
