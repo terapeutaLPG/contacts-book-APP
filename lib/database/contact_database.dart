@@ -71,18 +71,43 @@ class ContactDatabase {
     return contacts;
   }
 
-  Future<bool> hasDuplicate(Contact contact) async {
+  Future<bool> hasDuplicate(Contact contact, {int? excludingId}) async {
     final contacts = await getContacts();
-    return contacts.any(
-      (existing) => ContactValidator.isDuplicateOf(
+    return contacts.any((existing) {
+      if (excludingId != null && existing.id == excludingId) {
+        return false;
+      }
+      return ContactValidator.isDuplicateOf(
         firstName: contact.firstName,
         lastName: contact.lastName,
         phoneNumber: contact.phoneNumber,
         otherFirstName: existing.firstName,
         otherLastName: existing.lastName,
         otherPhoneNumber: existing.phoneNumber,
-      ),
+      );
+    });
+  }
+
+  Future<int> updateContact(Contact contact) async {
+    final id = contact.id;
+    if (id == null) {
+      throw ArgumentError(
+        'Do aktualizacji potrzebny jest identyfikator kontaktu',
+      );
+    }
+
+    final database = await this.database;
+    final values = contact.toMap()..remove('id');
+    final updatedRows = await database.update(
+      'contacts',
+      values,
+      where: 'id = ?',
+      whereArgs: [id],
     );
+    if (updatedRows > 0) {
+      _changes.add(null);
+    }
+    return updatedRows;
   }
 
   Future<int> deleteContact(int id) async {
@@ -98,11 +123,15 @@ class ContactDatabase {
     return deletedRows;
   }
 
-  Stream<List<Contact>> watchContacts() async* {
-    yield await getContacts();
-    await for (final _ in _changes.stream) {
-      yield await getContacts();
-    }
+  Stream<List<Contact>> watchContacts() {
+    return Stream<void>.multi((controller) {
+      final subscription = _changes.stream.listen(
+        controller.add,
+        onDone: controller.close,
+      );
+      controller.onCancel = subscription.cancel;
+      controller.add(null);
+    }).asyncMap((_) => getContacts());
   }
 
   Future<void> close() async {

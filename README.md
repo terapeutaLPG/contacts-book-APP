@@ -11,7 +11,7 @@ Prosta aplikacja Flutter na Androida przygotowana na ćwiczenia 4 i 5 z przedmio
 - wykrywanie duplikatów (to samo imię, nazwisko i numer telefonu) z możliwością dodania mimo to,
 - trwały zapis kontaktów w lokalnej bazie SQLite,
 - lista osób sortowana według polskiego alfabetu (najpierw nazwisko, potem imię),
-- ekran szczegółów oraz usuwanie osoby po potwierdzeniu z podglądem danych,
+- ekran szczegółów, edycja wszystkich pól kontaktu oraz usuwanie po potwierdzeniu z podglądem danych,
 - obsługa pustej listy,
 - nawigacja przyciskami ekranu głównego, dolnym paskiem oraz przyciskiem cofania,
 - polska lokalizacja Material (kalendarz i podpowiedzi systemowe),
@@ -55,4 +55,4 @@ adb install -r build\app\outputs\flutter-apk\app-debug.apk
 
 ## Testy
 
-Testy obejmują walidację wszystkich wymaganych danych, obsługę daty, sortowanie według polskiego alfabetu, ochronę przed utratą niezapisanych danych, duplikaty, zapis i usuwanie kontaktów w SQLite oraz podstawową nawigację interfejsu.
+Testy obejmują walidację wszystkich wymaganych danych, obsługę daty, sortowanie według polskiego alfabetu, ochronę przed utratą niezapisanych danych, duplikaty, zapis, edycję i usuwanie kontaktów w SQLite oraz podstawową nawigację interfejsu.

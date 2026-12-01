@@ -8,6 +8,7 @@ import 'package:ksiazka_kontaktow/models/contact.dart';
 import 'package:ksiazka_kontaktow/screens/add_contact_screen.dart';
 import 'package:ksiazka_kontaktow/screens/delete_contact_screen.dart';
 import 'package:ksiazka_kontaktow/validation/birth_date_input_formatter.dart';
+import 'package:ksiazka_kontaktow/widgets/contact_book_theme.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
@@ -238,6 +239,7 @@ Widget _app(Widget home) {
     locale: const Locale('pl'),
     supportedLocales: const [Locale('pl')],
     localizationsDelegates: GlobalMaterialLocalizations.delegates,
+    theme: contactBookTheme(),
     home: home,
   );
 }
@@ -291,6 +293,23 @@ class _MemoryContactDatabase extends ContactDatabase {
   Stream<List<Contact>> watchContacts() async* {
     yield List.unmodifiable(contacts);
     yield* _updates.stream;
+  }
+
+  @override
+  Future<int> updateContact(Contact contact) async {
+    final id = contact.id;
+    if (id == null) {
+      throw ArgumentError(
+        'Do aktualizacji potrzebny jest identyfikator kontaktu',
+      );
+    }
+    final index = contacts.indexWhere((item) => item.id == id);
+    if (index < 0) {
+      return 0;
+    }
+    contacts[index] = Contact.fromMap({...contact.toMap(), 'id': id});
+    _updates.add(List.unmodifiable(contacts));
+    return 1;
   }
 
   @override

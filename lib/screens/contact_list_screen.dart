@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../database/contact_database.dart';
 import '../models/contact.dart';
 import '../widgets/contact_book_scaffold.dart';
+import '../widgets/contact_book_theme.dart';
+import '../widgets/contact_tile.dart';
 import 'contact_details_screen.dart';
 
 class ContactListScreen extends StatefulWidget {
@@ -45,30 +47,24 @@ class _ContactListScreenState extends State<ContactListScreen> {
           }
 
           return ListView.separated(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(20),
             itemCount: contacts.length,
-            separatorBuilder: (context, index) => const SizedBox(height: 8),
+            separatorBuilder: (context, index) => const SizedBox(height: 12),
             itemBuilder: (context, index) {
               final contact = contacts[index];
-              return Card(
-                child: ListTile(
-                  leading: CircleAvatar(
-                    child: Text(
-                      contact.firstName.characters.first.toUpperCase(),
-                    ),
-                  ),
-                  title: Text(contact.fullName),
-                  subtitle: Text(contact.phoneNumber),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (context) =>
-                            ContactDetailsScreen(contact: contact),
+              return ContactTile(
+                contact: contact,
+                trailing: const Icon(Icons.chevron_right, color: contactPurple),
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (context) => ContactDetailsScreen(
+                        contact: contact,
+                        database: widget.database,
                       ),
-                    );
-                  },
-                ),
+                    ),
+                  );
+                },
               );
             },
           );

@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../database/contact_database.dart';
 import '../models/contact.dart';
 import '../widgets/contact_book_scaffold.dart';
+import '../widgets/contact_book_theme.dart';
+import '../widgets/contact_tile.dart';
 
 class DeleteContactScreen extends StatefulWidget {
   const DeleteContactScreen({super.key, this.database});
@@ -58,6 +60,10 @@ class _DeleteContactScreenState extends State<DeleteContactScreen> {
             ),
             FilledButton(
               onPressed: () => Navigator.pop(context, true),
+              style: FilledButton.styleFrom(
+                backgroundColor: contactRed,
+                foregroundColor: Colors.white,
+              ),
               child: const Text('Usuń'),
             ),
           ],
@@ -65,7 +71,7 @@ class _DeleteContactScreenState extends State<DeleteContactScreen> {
       },
     );
 
-    if (confirmed != true || contact.id == null) {
+    if (!mounted || confirmed != true || contact.id == null) {
       return;
     }
 
@@ -115,19 +121,24 @@ class _DeleteContactScreenState extends State<DeleteContactScreen> {
           }
 
           return ListView.separated(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(20),
             itemCount: contacts.length,
-            separatorBuilder: (context, index) => const SizedBox(height: 8),
+            separatorBuilder: (context, index) => const SizedBox(height: 12),
             itemBuilder: (context, index) {
               final contact = contacts[index];
-              return Card(
-                child: ListTile(
-                  title: Text(contact.fullName),
-                  subtitle: Text(contact.phoneNumber),
-                  trailing: IconButton(
-                    onPressed: _isDeleting ? null : () => _askToDelete(contact),
-                    icon: const Icon(Icons.delete_outline),
-                    tooltip: 'Usuń kontakt',
+              return ContactTile(
+                contact: contact,
+                trailing: IconButton.filled(
+                  onPressed: _isDeleting ? null : () => _askToDelete(contact),
+                  icon: const Icon(Icons.delete_outline),
+                  tooltip: 'Usuń kontakt',
+                  style: IconButton.styleFrom(
+                    backgroundColor: contactRed,
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size.square(48),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
                   ),
                 ),
               );

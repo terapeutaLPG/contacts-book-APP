@@ -8,9 +8,10 @@ import '../validation/contact_validator.dart';
 import '../widgets/contact_book_scaffold.dart';
 
 class AddContactScreen extends StatefulWidget {
-  const AddContactScreen({super.key, this.database});
+  const AddContactScreen({super.key, this.database, this.contact});
 
   final ContactDatabase? database;
+  final Contact? contact;
 
   @override
   State<AddContactScreen> createState() => _AddContactScreenState();
@@ -29,18 +30,40 @@ class _AddContactScreenState extends State<AddContactScreen> {
 
   ContactDatabase get _database => widget.database ?? ContactDatabase.instance;
 
+  bool get _isEditing => widget.contact != null;
+
   bool get _hasUnsavedData {
-    return _firstNameController.text.isNotEmpty ||
-        _lastNameController.text.isNotEmpty ||
-        _birthDateController.text.isNotEmpty ||
-        _phoneNumberController.text.isNotEmpty ||
-        _emailController.text.isNotEmpty ||
-        _addressController.text.isNotEmpty;
+    final original = widget.contact;
+    if (original == null) {
+      return _firstNameController.text.isNotEmpty ||
+          _lastNameController.text.isNotEmpty ||
+          _birthDateController.text.isNotEmpty ||
+          _phoneNumberController.text.isNotEmpty ||
+          _emailController.text.isNotEmpty ||
+          _addressController.text.isNotEmpty;
+    }
+
+    return _firstNameController.text != original.firstName ||
+        _lastNameController.text != original.lastName ||
+        _birthDateController.text != original.birthDate ||
+        _phoneNumberController.text != original.phoneNumber ||
+        _emailController.text != original.email ||
+        _addressController.text != original.address;
   }
 
   @override
   void initState() {
     super.initState();
+    final contact = widget.contact;
+    if (contact != null) {
+      _firstNameController.text = contact.firstName;
+      _lastNameController.text = contact.lastName;
+      _birthDateController.text = contact.birthDate;
+      _phoneNumberController.text = contact.phoneNumber;
+      _emailController.text = contact.email;
+      _addressController.text = contact.address;
+    }
+
     for (final controller in [
       _firstNameController,
       _lastNameController,
@@ -105,7 +128,9 @@ class _AddContactScreenState extends State<AddContactScreen> {
       return;
     }
 
+    FocusScope.of(context).unfocus();
     final contact = Contact(
+      id: widget.contact?.id,
       firstName: _firstNameController.text.trim(),
       lastName: _lastNameController.text.trim(),
       birthDate: _birthDateController.text.trim(),
@@ -115,7 +140,10 @@ class _AddContactScreenState extends State<AddContactScreen> {
     );
 
     try {
-      final isDuplicate = await _database.hasDuplicate(contact);
+      final isDuplicate = await _database.hasDuplicate(
+        contact,
+        excludingId: widget.contact?.id,
+      );
       if (!mounted) {
         return;
       }
@@ -149,6 +177,23 @@ class _AddContactScreenState extends State<AddContactScreen> {
           }
           return;
         }
+      }
+
+      if (_isEditing) {
+        final updatedRows = await _database.updateContact(contact);
+        if (!mounted || ModalRoute.isCurrentOf(context) != true) {
+          return;
+        }
+
+        if (updatedRows == 0) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Kontakt już nie istnieje')),
+          );
+          return;
+        }
+
+        Navigator.of(context).pop(contact);
+        return;
       }
 
       await _database.addContact(contact);
@@ -222,7 +267,8 @@ class _AddContactScreenState extends State<AddContactScreen> {
 
   Future<void> _selectBirthDate() async {
     final now = DateTime.now();
-    final defaultDate = DateTime(now.year - 18, now.month, now.day);
+    final firstDate = DateTime(1900);
+    final lastDate = DateUtils.dateOnly(now);
     final parsed = ContactValidator.tryParseBirthDate(
       _birthDateController.text,
       today: now,
@@ -230,11 +276,11 @@ class _AddContactScreenState extends State<AddContactScreen> {
 
     final selected = await showDatePicker(
       context: context,
-      initialDate: parsed ?? defaultDate,
-      firstDate: DateTime(1900),
-      lastDate: DateTime(now.year, now.month, now.day),
+      initialDate: parsed ?? DateTime(now.year - 18, now.month, now.day),
+      firstDate: firstDate,
+      lastDate: lastDate,
     );
-    if (selected != null) {
+    if (mounted && selected != null) {
       _birthDateController.text =
           '${selected.year.toString().padLeft(4, '0')}-'
           '${selected.month.toString().padLeft(2, '0')}-'
@@ -257,11 +303,11 @@ class _AddContactScreenState extends State<AddContactScreen> {
         }
       },
       child: ContactBookScaffold(
-        title: 'Dodaj osobę',
-        currentIndex: 0,
-        confirmBeforeNavigate: _confirmBeforeNavigate,
+        title: _isEditing ? 'Edytuj osobę' : 'Dodaj osobę',
+        currentIndex: _isEditing ? 1 : 0,
+        confirmBeforeNavigate: _isEditing ? null : _confirmBeforeNavigate,
         body: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(20),
           children: [
             _buildField(
               controller: _firstNameController,
@@ -284,7 +330,7 @@ class _AddContactScreenState extends State<AddContactScreen> {
               keyboardType: TextInputType.datetime,
               inputFormatters: const [BirthDateInputFormatter()],
               suffixIcon: IconButton(
-                onPressed: _selectBirthDate,
+                onPressed: _isSaving ? null : _selectBirthDate,
                 icon: const Icon(Icons.calendar_month),
                 tooltip: 'Wybierz datę',
               ),
@@ -342,9 +388,9 @@ class _AddContactScreenState extends State<AddContactScreen> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: TextField(
+        enabled: !_isSaving,
         controller: controller,
         decoration: InputDecoration(
-          border: const OutlineInputBorder(),
           labelText: label,
           errorText: _errors[errorKey],
           suffixIcon: suffixIcon,

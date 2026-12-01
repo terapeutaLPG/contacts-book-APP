@@ -6,6 +6,7 @@ import 'screens/add_contact_screen.dart';
 import 'screens/contact_list_screen.dart';
 import 'screens/delete_contact_screen.dart';
 import 'screens/home_screen.dart';
+import 'widgets/contact_book_theme.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -25,10 +26,7 @@ class ContactBookApp extends StatelessWidget {
       locale: const Locale('pl'),
       supportedLocales: const [Locale('pl')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF405D72)),
-        useMaterial3: true,
-      ),
+      theme: contactBookTheme(),
       initialRoute: '/',
       routes: {
         '/': (context) => const HomeScreen(),
