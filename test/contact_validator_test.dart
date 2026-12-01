@@ -46,6 +46,7 @@ void main() {
 
   test('nieprawidłowy numer telefonu jest odrzucany', () {
     expect(validate(phoneNumber: 'telefon'), contains('phoneNumber'));
+    expect(validate(phoneNumber: '1-----'), contains('phoneNumber'));
   });
 
   test('nieistniejąca data jest odrzucana', () {

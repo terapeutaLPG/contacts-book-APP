@@ -6,9 +6,10 @@ import '../validation/contact_validator.dart';
 import '../widgets/contact_book_scaffold.dart';
 
 class AddContactScreen extends StatefulWidget {
-  const AddContactScreen({super.key, this.database});
+  const AddContactScreen({super.key, this.database, this.contact});
 
   final ContactDatabase? database;
+  final Contact? contact;
 
   @override
   State<AddContactScreen> createState() => _AddContactScreenState();
@@ -26,6 +27,20 @@ class _AddContactScreenState extends State<AddContactScreen> {
   bool _isSaving = false;
 
   @override
+  void initState() {
+    super.initState();
+    final contact = widget.contact;
+    if (contact != null) {
+      _firstNameController.text = contact.firstName;
+      _lastNameController.text = contact.lastName;
+      _birthDateController.text = contact.birthDate;
+      _phoneNumberController.text = contact.phoneNumber;
+      _emailController.text = contact.email;
+      _addressController.text = contact.address;
+    }
+  }
+
+  @override
   void dispose() {
     _firstNameController.dispose();
     _lastNameController.dispose();
@@ -37,6 +52,10 @@ class _AddContactScreenState extends State<AddContactScreen> {
   }
 
   Future<void> _saveContact() async {
+    if (_isSaving) {
+      return;
+    }
+
     final errors = ContactValidator.validate(
       firstName: _firstNameController.text,
       lastName: _lastNameController.text,
@@ -54,8 +73,10 @@ class _AddContactScreenState extends State<AddContactScreen> {
       return;
     }
 
+    FocusScope.of(context).unfocus();
     setState(() => _isSaving = true);
     final contact = Contact(
+      id: widget.contact?.id,
       firstName: _firstNameController.text.trim(),
       lastName: _lastNameController.text.trim(),
       birthDate: _birthDateController.text.trim(),
@@ -65,7 +86,25 @@ class _AddContactScreenState extends State<AddContactScreen> {
     );
 
     try {
-      await (widget.database ?? ContactDatabase.instance).addContact(contact);
+      final database = widget.database ?? ContactDatabase.instance;
+      if (widget.contact != null) {
+        final updatedRows = await database.updateContact(contact);
+        if (!mounted || ModalRoute.isCurrentOf(context) != true) {
+          return;
+        }
+
+        if (updatedRows == 0) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Kontakt już nie istnieje')),
+          );
+          return;
+        }
+
+        Navigator.of(context).pop(contact);
+        return;
+      }
+
+      await database.addContact(contact);
       if (!mounted) {
         return;
       }
@@ -98,13 +137,22 @@ class _AddContactScreenState extends State<AddContactScreen> {
 
   Future<void> _selectBirthDate() async {
     final now = DateTime.now();
+    final firstDate = DateTime(1900);
+    final lastDate = DateUtils.dateOnly(now);
+    final current = DateTime.tryParse(_birthDateController.text.trim());
+    final canSelectCurrent =
+        current != null &&
+        !current.isBefore(firstDate) &&
+        !current.isAfter(lastDate);
     final selected = await showDatePicker(
       context: context,
-      initialDate: DateTime(now.year - 18, now.month, now.day),
-      firstDate: DateTime(1900),
-      lastDate: DateTime(now.year, now.month, now.day),
+      initialDate: canSelectCurrent
+          ? current
+          : DateTime(now.year - 18, now.month, now.day),
+      firstDate: firstDate,
+      lastDate: lastDate,
     );
-    if (selected != null) {
+    if (mounted && selected != null) {
       _birthDateController.text =
           '${selected.year.toString().padLeft(4, '0')}-'
           '${selected.month.toString().padLeft(2, '0')}-'
@@ -115,10 +163,10 @@ class _AddContactScreenState extends State<AddContactScreen> {
   @override
   Widget build(BuildContext context) {
     return ContactBookScaffold(
-      title: 'Dodaj osobę',
-      currentIndex: 0,
+      title: widget.contact == null ? 'Dodaj osobę' : 'Edytuj osobę',
+      currentIndex: widget.contact == null ? 0 : 1,
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(20),
         children: [
           _buildField(
             controller: _firstNameController,
@@ -188,9 +236,9 @@ class _AddContactScreenState extends State<AddContactScreen> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: TextField(
+        enabled: !_isSaving,
         controller: controller,
         decoration: InputDecoration(
-          border: const OutlineInputBorder(),
           labelText: label,
           errorText: _errors[errorKey],
           suffixIcon: suffixIcon,

@@ -24,7 +24,16 @@ void main() {
     await tester.enterText(_field('E-mail'), 'anna.nowak@example.com');
     await tester.enterText(_field('Adres'), 'ul. Testowa 1');
     final saveButton = find.widgetWithText(FilledButton, 'Zapisz');
-    await tester.ensureVisible(saveButton);
+    await tester.scrollUntilVisible(
+      saveButton,
+      120,
+      scrollable: find
+          .descendant(
+            of: find.byType(ListView),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
     await tester.pumpAndSettle();
     await tester.tap(saveButton);
     await tester.pumpAndSettle();
