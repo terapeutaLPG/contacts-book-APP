@@ -1,5 +1,5 @@
 class PolishComparator {
-  static const String _alphabet = 'aąbcćdeęfghijklłmnńoóprsśtuwyzźż';
+  static const String _alphabet = 'aąbcćdeęfghijklłmnńoópqrsśtuvwxyzźż';
 
   static final Map<String, int> _order = {
     for (var i = 0; i < _alphabet.length; i++) _alphabet[i]: i,
@@ -35,6 +35,9 @@ class PolishComparator {
   }
 
   static int _charOrder(String character) {
+    if (character == ' ' || character == '-' || character == "'") {
+      return -1;
+    }
     final mapped = _order[character];
     if (mapped != null) {
       return mapped;

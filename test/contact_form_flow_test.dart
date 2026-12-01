@@ -106,6 +106,59 @@ void main() {
     expect(formatted.text, '1992-03-14');
   });
 
+  test('formatter daty zachowuje kursor przy edycji w środku i na końcu', () {
+    const formatter = BirthDateInputFormatter();
+
+    final inserted = formatter.formatEditUpdate(
+      const TextEditingValue(
+        text: '1992-03-14',
+        selection: TextSelection.collapsed(offset: 6),
+      ),
+      const TextEditingValue(
+        text: '1992-013-14',
+        selection: TextSelection.collapsed(offset: 7),
+      ),
+    );
+    expect(inserted.text, '1992-01-31');
+    expect(inserted.selection.baseOffset, 7);
+
+    final deletedMiddle = formatter.formatEditUpdate(
+      const TextEditingValue(
+        text: '1992-03-14',
+        selection: TextSelection.collapsed(offset: 6),
+      ),
+      const TextEditingValue(
+        text: '1992-3-14',
+        selection: TextSelection.collapsed(offset: 5),
+      ),
+    );
+    expect(deletedMiddle.text, '1992-31-4');
+    expect(deletedMiddle.selection.baseOffset, 4);
+
+    final deletedEnd = formatter.formatEditUpdate(
+      const TextEditingValue(
+        text: '1992-03-14',
+        selection: TextSelection.collapsed(offset: 10),
+      ),
+      const TextEditingValue(
+        text: '1992-03-1',
+        selection: TextSelection.collapsed(offset: 9),
+      ),
+    );
+    expect(deletedEnd.text, '1992-03-1');
+    expect(deletedEnd.selection.baseOffset, 9);
+
+    final pasted = formatter.formatEditUpdate(
+      TextEditingValue.empty,
+      const TextEditingValue(
+        text: '19920314',
+        selection: TextSelection.collapsed(offset: 8),
+      ),
+    );
+    expect(pasted.text, '1992-03-14');
+    expect(pasted.selection.baseOffset, 10);
+  });
+
   testWidgets('duplikat wymaga potwierdzenia przed zapisem', (tester) async {
     final database = _testDatabase();
     await database.addContact(_contact());

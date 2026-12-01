@@ -40,20 +40,28 @@ class ContactBookScaffold extends StatelessWidget {
           (existingRoute) => existingRoute.isFirst,
         );
       },
-      destinations: const [
+      destinations: [
         NavigationDestination(
-          icon: Icon(Icons.person_add_outlined),
-          selectedIcon: Icon(Icons.person_add),
+          icon: const Icon(Icons.person_add_outlined),
+          selectedIcon: Icon(
+            currentIndex == null ? Icons.person_add_outlined : Icons.person_add,
+          ),
           label: 'Dodaj',
         ),
         NavigationDestination(
-          icon: Icon(Icons.list_outlined),
-          selectedIcon: Icon(Icons.list),
+          icon: const Icon(Icons.list_outlined),
+          selectedIcon: Icon(
+            currentIndex == null ? Icons.list_outlined : Icons.list,
+          ),
           label: 'Lista',
         ),
         NavigationDestination(
-          icon: Icon(Icons.person_remove_outlined),
-          selectedIcon: Icon(Icons.person_remove),
+          icon: const Icon(Icons.person_remove_outlined),
+          selectedIcon: Icon(
+            currentIndex == null
+                ? Icons.person_remove_outlined
+                : Icons.person_remove,
+          ),
           label: 'Usuń',
         ),
       ],

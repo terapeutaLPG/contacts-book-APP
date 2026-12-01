@@ -19,4 +19,13 @@ void main() {
 
     expect(order > 0, isTrue);
   });
+
+  test('uwzględnia litery q, v, x oraz znaki przed literami', () {
+    expect(PolishComparator.compare('Vega', 'Zając'), lessThan(0));
+    expect(PolishComparator.compare('Quinn', 'Rak'), lessThan(0));
+    expect(
+      PolishComparator.compare('Nowak-Kowalska', 'Nowakowska'),
+      lessThan(0),
+    );
+  });
 }

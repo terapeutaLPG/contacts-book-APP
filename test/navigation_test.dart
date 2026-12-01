@@ -30,6 +30,13 @@ void main() {
       find.byType(NavigationBar),
     );
     expect(navigationBar.indicatorColor, Colors.transparent);
+    expect(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.byIcon(Icons.person_add),
+      ),
+      findsNothing,
+    );
   });
 
   testWidgets('przycisk otwiera ekran dodawania z możliwością cofnięcia', (

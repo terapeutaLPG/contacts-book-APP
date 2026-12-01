@@ -238,7 +238,8 @@ class ContactValidator {
           return false;
         }
         final start = openIndexes.removeLast();
-        if (input.substring(start + 1, i).isEmpty) {
+        final inside = input.substring(start + 1, i);
+        if (!RegExp(r'\d').hasMatch(inside)) {
           return false;
         }
       }

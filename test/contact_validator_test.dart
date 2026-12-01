@@ -72,6 +72,11 @@ void main() {
       expect(validate(phoneNumber: '1((((( '), contains('phoneNumber'));
       expect(validate(phoneNumber: '12345678'), contains('phoneNumber'));
       expect(validate(phoneNumber: 'telefon'), contains('phoneNumber'));
+      expect(validate(phoneNumber: '( )123456789'), contains('phoneNumber'));
+    });
+
+    test('akceptuje nawias z cyframi', () {
+      expect(validate(phoneNumber: '(71) 123 45 67'), isEmpty);
     });
   });
 
