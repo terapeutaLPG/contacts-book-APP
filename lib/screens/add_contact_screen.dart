@@ -305,7 +305,7 @@ class _AddContactScreenState extends State<AddContactScreen> {
       child: ContactBookScaffold(
         title: _isEditing ? 'Edytuj osobę' : 'Dodaj osobę',
         currentIndex: _isEditing ? 1 : 0,
-        confirmBeforeNavigate: _isEditing ? null : _confirmBeforeNavigate,
+        confirmBeforeNavigate: _confirmBeforeNavigate,
         body: ListView(
           padding: const EdgeInsets.all(20),
           children: [

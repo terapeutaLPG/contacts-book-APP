@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ksiazka_kontaktow/database/contact_database.dart';
 import 'package:ksiazka_kontaktow/models/contact.dart';
 import 'package:ksiazka_kontaktow/screens/add_contact_screen.dart';
+import 'package:ksiazka_kontaktow/screens/contact_list_screen.dart';
 import 'package:ksiazka_kontaktow/screens/delete_contact_screen.dart';
 import 'package:ksiazka_kontaktow/validation/birth_date_input_formatter.dart';
 import 'package:ksiazka_kontaktow/widgets/contact_book_theme.dart';
@@ -220,6 +221,119 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await database.close();
   });
+
+  testWidgets('edycja: zmiana pola i zakładka pokazuje dialog odrzucenia', (
+    tester,
+  ) async {
+    final database = _testDatabase();
+    await database.addContact(_contact());
+    await tester.pumpWidget(
+      _appWithRoutes(
+        database,
+        home: AddContactScreen(database: database, contact: _contact()),
+      ),
+    );
+
+    await tester.enterText(_field('Imię'), 'Ania');
+    await tester.pump();
+    await tester.tap(find.text('Usuń'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Odrzucić wprowadzone dane?'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(TextButton, 'Zostań'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Edytuj osobę'), findsOneWidget);
+    expect(find.text('Ania'), findsOneWidget);
+    expect(find.text('Odrzucić wprowadzone dane?'), findsNothing);
+
+    await tester.tap(find.text('Usuń'));
+    await tester.pumpAndSettle();
+    expect(find.text('Odrzucić wprowadzone dane?'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Odrzuć'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(find.text('Usuń osobę'), findsOneWidget);
+    expect((await database.getContacts()).single.firstName, 'Anna');
+
+    await tester.pumpWidget(const SizedBox());
+    await database.close();
+  });
+
+  testWidgets('edycja: bez zmian zakładka przełącza się bez dialogu', (
+    tester,
+  ) async {
+    final database = _testDatabase();
+    await database.addContact(_contact());
+    await tester.pumpWidget(
+      _appWithRoutes(
+        database,
+        home: AddContactScreen(database: database, contact: _contact()),
+      ),
+    );
+
+    await tester.tap(find.text('Usuń'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(find.text('Odrzucić wprowadzone dane?'), findsNothing);
+    expect(find.text('Usuń osobę'), findsOneWidget);
+    expect((await database.getContacts()).single.firstName, 'Anna');
+
+    await tester.pumpWidget(const SizedBox());
+    await database.close();
+  });
+
+  testWidgets('edycja: zapis aktualizuje rekord i nie zgłasza duplikatu', (
+    tester,
+  ) async {
+    final database = _testDatabase();
+    await database.addContact(_contact());
+    await tester.pumpWidget(
+      _app(
+        Builder(
+          builder: (context) {
+            return Scaffold(
+              body: Center(
+                child: FilledButton(
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<Contact>(
+                        builder: (context) => AddContactScreen(
+                          database: database,
+                          contact: _contact(),
+                        ),
+                      ),
+                    );
+                  },
+                  child: const Text('Otwórz edycję'),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Otwórz edycję'));
+    await tester.pumpAndSettle();
+    await tester.enterText(_field('Adres'), 'ul. Nowa 7');
+    await _tapSave(tester);
+
+    expect(find.text('Znaleziono duplikat'), findsNothing);
+    expect(find.text('Otwórz edycję'), findsOneWidget);
+    final contacts = await database.getContacts();
+    expect(contacts, hasLength(1));
+    expect(contacts.single.address, 'ul. Nowa 7');
+    expect(contacts.single.firstName, 'Anna');
+    expect(contacts.single.lastName, 'Nowak');
+    expect(contacts.single.phoneNumber, '+48 123 456 789');
+
+    await tester.pumpWidget(const SizedBox());
+    await database.close();
+  });
 }
 
 Future<void> _tapSave(WidgetTester tester) async {
@@ -241,6 +355,21 @@ Widget _app(Widget home) {
     localizationsDelegates: GlobalMaterialLocalizations.delegates,
     theme: contactBookTheme(),
     home: home,
+  );
+}
+
+Widget _appWithRoutes(ContactDatabase database, {required Widget home}) {
+  return MaterialApp(
+    locale: const Locale('pl'),
+    supportedLocales: const [Locale('pl')],
+    localizationsDelegates: GlobalMaterialLocalizations.delegates,
+    theme: contactBookTheme(),
+    home: home,
+    routes: {
+      '/add': (context) => AddContactScreen(database: database),
+      '/list': (context) => ContactListScreen(database: database),
+      '/delete': (context) => DeleteContactScreen(database: database),
+    },
   );
 }
 
