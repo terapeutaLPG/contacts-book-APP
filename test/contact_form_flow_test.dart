@@ -1,11 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ksiazka_kontaktow/database/contact_database.dart';
 import 'package:ksiazka_kontaktow/models/contact.dart';
 import 'package:ksiazka_kontaktow/screens/add_contact_screen.dart';
 import 'package:ksiazka_kontaktow/screens/delete_contact_screen.dart';
+import 'package:ksiazka_kontaktow/validation/birth_date_input_formatter.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
@@ -13,9 +15,7 @@ void main() {
 
   testWidgets('formularz dodaje osobę do bazy', (tester) async {
     final database = _testDatabase();
-    await tester.pumpWidget(
-      MaterialApp(home: AddContactScreen(database: database)),
-    );
+    await tester.pumpWidget(_app(AddContactScreen(database: database)));
 
     await tester.enterText(_field('Imię'), 'Anna');
     await tester.enterText(_field('Nazwisko'), 'Nowak');
@@ -23,11 +23,7 @@ void main() {
     await tester.enterText(_field('Numer telefonu'), '+48 123 456 789');
     await tester.enterText(_field('E-mail'), 'anna.nowak@example.com');
     await tester.enterText(_field('Adres'), 'ul. Testowa 1');
-    final saveButton = find.widgetWithText(FilledButton, 'Zapisz');
-    await tester.ensureVisible(saveButton);
-    await tester.pumpAndSettle();
-    await tester.tap(saveButton);
-    await tester.pumpAndSettle();
+    await _tapSave(tester);
 
     final contacts = await database.getContacts();
     expect(contacts, hasLength(1));
@@ -41,15 +37,18 @@ void main() {
   testWidgets('potwierdzenie usuwa osobę z bazy', (tester) async {
     final database = _testDatabase();
     await database.addContact(_contact());
-    await tester.pumpWidget(
-      MaterialApp(home: DeleteContactScreen(database: database)),
-    );
+    await tester.pumpWidget(_app(DeleteContactScreen(database: database)));
 
     final deleteButton = find.byTooltip('Usuń kontakt');
     await _pumpUntilFound(tester, deleteButton);
     await tester.tap(deleteButton);
     await tester.pumpAndSettle();
     expect(find.text('Potwierdź usunięcie'), findsOneWidget);
+    expect(find.text('Imię i nazwisko: Anna Nowak'), findsOneWidget);
+    expect(find.text('Data urodzenia: 1992-03-14'), findsOneWidget);
+    expect(find.text('Telefon: +48 123 456 789'), findsOneWidget);
+    expect(find.text('E-mail: anna.nowak@example.com'), findsOneWidget);
+    expect(find.text('Adres: ul. Testowa 1'), findsOneWidget);
 
     await tester.tap(find.widgetWithText(FilledButton, 'Usuń'));
     await _pumpUntilFound(tester, find.text('Brak osób do usunięcia'));
@@ -64,9 +63,7 @@ void main() {
 
   testWidgets('błąd usuwania jest pokazany użytkownikowi', (tester) async {
     final database = _FailingDeleteDatabase();
-    await tester.pumpWidget(
-      MaterialApp(home: DeleteContactScreen(database: database)),
-    );
+    await tester.pumpWidget(_app(DeleteContactScreen(database: database)));
 
     final deleteButton = find.byTooltip('Usuń kontakt');
     await _pumpUntilFound(tester, deleteButton);
@@ -80,6 +77,116 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await database.close();
   });
+
+  testWidgets('błąd pola znika po zmianie wartości', (tester) async {
+    final database = _testDatabase();
+    await tester.pumpWidget(_app(AddContactScreen(database: database)));
+
+    await _tapSave(tester);
+    expect(find.text('Imię jest wymagane'), findsOneWidget);
+
+    await tester.enterText(_field('Imię'), 'Anna');
+    await tester.pump();
+    expect(find.text('Imię jest wymagane'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox());
+    await database.close();
+  });
+
+  testWidgets('formatter daty wstawia myślniki', (tester) async {
+    const formatter = BirthDateInputFormatter();
+    final formatted = formatter.formatEditUpdate(
+      TextEditingValue.empty,
+      const TextEditingValue(
+        text: '19920314',
+        selection: TextSelection.collapsed(offset: 8),
+      ),
+    );
+
+    expect(formatted.text, '1992-03-14');
+  });
+
+  testWidgets('duplikat wymaga potwierdzenia przed zapisem', (tester) async {
+    final database = _testDatabase();
+    await database.addContact(_contact());
+    await tester.pumpWidget(_app(AddContactScreen(database: database)));
+
+    await tester.enterText(_field('Imię'), 'Anna');
+    await tester.enterText(_field('Nazwisko'), 'Nowak');
+    await tester.enterText(_field('Data urodzenia (RRRR-MM-DD)'), '1992-03-14');
+    await tester.enterText(_field('Numer telefonu'), '48123456789');
+    await tester.enterText(_field('E-mail'), 'anna2@example.com');
+    await tester.enterText(_field('Adres'), 'ul. Inna 2');
+
+    await _tapSave(tester);
+
+    expect(find.text('Znaleziono duplikat'), findsOneWidget);
+    await tester.tap(find.widgetWithText(TextButton, 'Anuluj'));
+    await tester.pumpAndSettle();
+    expect(await database.getContacts(), hasLength(1));
+
+    await _tapSave(tester);
+    await tester.tap(find.widgetWithText(FilledButton, 'Dodaj mimo to'));
+    await tester.pumpAndSettle();
+
+    expect(await database.getContacts(), hasLength(2));
+    expect(find.text('Kontakt został zapisany'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await database.close();
+  });
+
+  testWidgets('podwójne kliknięcie zapisu tworzy jeden rekord', (tester) async {
+    final database = _SlowAddDatabase();
+    await tester.pumpWidget(_app(AddContactScreen(database: database)));
+
+    await tester.enterText(_field('Imię'), 'Anna');
+    await tester.enterText(_field('Nazwisko'), 'Nowak');
+    await tester.enterText(_field('Data urodzenia (RRRR-MM-DD)'), '1992-03-14');
+    await tester.enterText(_field('Numer telefonu'), '+48 123 456 789');
+    await tester.enterText(_field('E-mail'), 'anna.nowak@example.com');
+    await tester.enterText(_field('Adres'), 'ul. Testowa 1');
+
+    final saveButton = find.widgetWithText(FilledButton, 'Zapisz');
+    await tester.scrollUntilVisible(
+      saveButton,
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(saveButton);
+    await tester.tap(saveButton);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+
+    expect(await database.getContacts(), hasLength(1));
+    expect(database.addCalls, 1);
+
+    await tester.pumpWidget(const SizedBox());
+    await database.close();
+  });
+}
+
+Future<void> _tapSave(WidgetTester tester) async {
+  final saveButton = find.widgetWithText(FilledButton, 'Zapisz');
+  await tester.scrollUntilVisible(
+    saveButton,
+    300,
+    scrollable: find.byType(Scrollable).first,
+  );
+  await tester.pumpAndSettle();
+  await tester.tap(saveButton);
+  await tester.pumpAndSettle();
+}
+
+Widget _app(Widget home) {
+  return MaterialApp(
+    locale: const Locale('pl'),
+    supportedLocales: const [Locale('pl')],
+    localizationsDelegates: GlobalMaterialLocalizations.delegates,
+    home: home,
+  );
 }
 
 Finder _field(String label) => find.widgetWithText(TextField, label);
@@ -146,6 +253,17 @@ class _MemoryContactDatabase extends ContactDatabase {
 
   @override
   Future<void> close() => _updates.close();
+}
+
+class _SlowAddDatabase extends _MemoryContactDatabase {
+  int addCalls = 0;
+
+  @override
+  Future<int> addContact(Contact contact) async {
+    addCalls += 1;
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    return super.addContact(contact);
+  }
 }
 
 class _FailingDeleteDatabase extends _MemoryContactDatabase {

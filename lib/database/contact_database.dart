@@ -4,6 +4,8 @@ import 'package:path/path.dart' as path;
 import 'package:sqflite/sqflite.dart';
 
 import '../models/contact.dart';
+import '../sorting/polish_comparator.dart';
+import '../validation/contact_validator.dart';
 
 class ContactDatabase {
   ContactDatabase({DatabaseFactory? factory, String? databasePath})
@@ -56,11 +58,31 @@ class ContactDatabase {
 
   Future<List<Contact>> getContacts() async {
     final database = await this.database;
-    final rows = await database.query(
-      'contacts',
-      orderBy: 'last_name COLLATE NOCASE, first_name COLLATE NOCASE',
+    final rows = await database.query('contacts');
+    final contacts = rows.map(Contact.fromMap).toList();
+    contacts.sort((left, right) {
+      return PolishComparator.compareContacts(
+        leftLastName: left.lastName,
+        leftFirstName: left.firstName,
+        rightLastName: right.lastName,
+        rightFirstName: right.firstName,
+      );
+    });
+    return contacts;
+  }
+
+  Future<bool> hasDuplicate(Contact contact) async {
+    final contacts = await getContacts();
+    return contacts.any(
+      (existing) => ContactValidator.isDuplicateOf(
+        firstName: contact.firstName,
+        lastName: contact.lastName,
+        phoneNumber: contact.phoneNumber,
+        otherFirstName: existing.firstName,
+        otherLastName: existing.lastName,
+        otherPhoneNumber: existing.phoneNumber,
+      ),
     );
-    return rows.map(Contact.fromMap).toList();
   }
 
   Future<int> deleteContact(int id) async {

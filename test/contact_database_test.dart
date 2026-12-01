@@ -63,6 +63,41 @@ void main() {
 
     await updates.cancel();
   });
+
+  test('sortuje kontakty według polskiego alfabetu', () async {
+    await contactDatabase.addContact(_contact('Jan', 'Zając'));
+    await contactDatabase.addContact(_contact('Piotr', 'Śliwa'));
+    await contactDatabase.addContact(_contact('Adam', 'Adam'));
+    await contactDatabase.addContact(_contact('Marek', 'Łukasik'));
+    await contactDatabase.addContact(_contact('Tomasz', 'Kowal'));
+
+    final contacts = await contactDatabase.getContacts();
+
+    expect(contacts.map((contact) => contact.lastName).toList(), [
+      'Adam',
+      'Kowal',
+      'Łukasik',
+      'Śliwa',
+      'Zając',
+    ]);
+  });
+
+  test('wykrywa duplikat po imieniu, nazwisku i cyfrach telefonu', () async {
+    await contactDatabase.addContact(_contact('Anna', 'Nowak'));
+
+    final duplicate = await contactDatabase.hasDuplicate(
+      const Contact(
+        firstName: 'anna',
+        lastName: 'NOWAK',
+        birthDate: '1991-01-01',
+        phoneNumber: '48123456789',
+        email: 'inna@example.com',
+        address: 'ul. Inna 2',
+      ),
+    );
+
+    expect(duplicate, isTrue);
+  });
 }
 
 Contact _contact(String firstName, String lastName) {

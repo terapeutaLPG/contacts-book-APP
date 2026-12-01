@@ -31,7 +31,26 @@ class _DeleteContactScreenState extends State<DeleteContactScreen> {
       builder: (context) {
         return AlertDialog(
           title: const Text('Potwierdź usunięcie'),
-          content: Text('Czy usunąć ${contact.fullName}?'),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text('Imię i nazwisko: ${contact.fullName}'),
+                  const SizedBox(height: 8),
+                  Text('Data urodzenia: ${contact.birthDate}'),
+                  const SizedBox(height: 8),
+                  Text('Telefon: ${contact.phoneNumber}'),
+                  const SizedBox(height: 8),
+                  Text('E-mail: ${contact.email}'),
+                  const SizedBox(height: 8),
+                  Text('Adres: ${contact.address}'),
+                ],
+              ),
+            ),
+          ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../database/contact_database.dart';
 import '../models/contact.dart';
+import '../validation/birth_date_input_formatter.dart';
 import '../validation/contact_validator.dart';
 import '../widgets/contact_book_scaffold.dart';
 
@@ -25,18 +27,61 @@ class _AddContactScreenState extends State<AddContactScreen> {
   Map<String, String> _errors = {};
   bool _isSaving = false;
 
+  ContactDatabase get _database => widget.database ?? ContactDatabase.instance;
+
+  bool get _hasUnsavedData {
+    return _firstNameController.text.isNotEmpty ||
+        _lastNameController.text.isNotEmpty ||
+        _birthDateController.text.isNotEmpty ||
+        _phoneNumberController.text.isNotEmpty ||
+        _emailController.text.isNotEmpty ||
+        _addressController.text.isNotEmpty;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    for (final controller in [
+      _firstNameController,
+      _lastNameController,
+      _birthDateController,
+      _phoneNumberController,
+      _emailController,
+      _addressController,
+    ]) {
+      controller.addListener(_onFormChanged);
+    }
+  }
+
+  void _onFormChanged() {
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
   @override
   void dispose() {
-    _firstNameController.dispose();
-    _lastNameController.dispose();
-    _birthDateController.dispose();
-    _phoneNumberController.dispose();
-    _emailController.dispose();
-    _addressController.dispose();
+    for (final controller in [
+      _firstNameController,
+      _lastNameController,
+      _birthDateController,
+      _phoneNumberController,
+      _emailController,
+      _addressController,
+    ]) {
+      controller.removeListener(_onFormChanged);
+      controller.dispose();
+    }
     super.dispose();
   }
 
   Future<void> _saveContact() async {
+    if (_isSaving) {
+      return;
+    }
+
+    setState(() => _isSaving = true);
+
     final errors = ContactValidator.validate(
       firstName: _firstNameController.text,
       lastName: _lastNameController.text,
@@ -46,15 +91,20 @@ class _AddContactScreenState extends State<AddContactScreen> {
       address: _addressController.text,
     );
 
-    setState(() => _errors = errors);
     if (errors.isNotEmpty) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _errors = errors;
+        _isSaving = false;
+      });
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Popraw błędy w formularzu')),
       );
       return;
     }
 
-    setState(() => _isSaving = true);
     final contact = Contact(
       firstName: _firstNameController.text.trim(),
       lastName: _lastNameController.text.trim(),
@@ -65,7 +115,43 @@ class _AddContactScreenState extends State<AddContactScreen> {
     );
 
     try {
-      await (widget.database ?? ContactDatabase.instance).addContact(contact);
+      final isDuplicate = await _database.hasDuplicate(contact);
+      if (!mounted) {
+        return;
+      }
+
+      if (isDuplicate) {
+        final shouldAddAnyway = await showDialog<bool>(
+          context: context,
+          builder: (context) {
+            return AlertDialog(
+              title: const Text('Znaleziono duplikat'),
+              content: const Text(
+                'Kontakt o tym samym imieniu, nazwisku i numerze telefonu już istnieje.',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context, false),
+                  child: const Text('Anuluj'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(context, true),
+                  child: const Text('Dodaj mimo to'),
+                ),
+              ],
+            );
+          },
+        );
+
+        if (shouldAddAnyway != true) {
+          if (mounted) {
+            setState(() => _isSaving = false);
+          }
+          return;
+        }
+      }
+
+      await _database.addContact(contact);
       if (!mounted) {
         return;
       }
@@ -96,11 +182,55 @@ class _AddContactScreenState extends State<AddContactScreen> {
     setState(() => _errors = {});
   }
 
+  void _clearError(String errorKey) {
+    if (!_errors.containsKey(errorKey)) {
+      return;
+    }
+    setState(() {
+      _errors = Map<String, String>.from(_errors)..remove(errorKey);
+    });
+  }
+
+  Future<bool> _confirmDiscard() async {
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: const Text('Odrzucić wprowadzone dane?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Zostań'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Odrzuć'),
+            ),
+          ],
+        );
+      },
+    );
+    return result == true;
+  }
+
+  Future<bool> _confirmBeforeNavigate() async {
+    if (!_hasUnsavedData) {
+      return true;
+    }
+    return _confirmDiscard();
+  }
+
   Future<void> _selectBirthDate() async {
     final now = DateTime.now();
+    final defaultDate = DateTime(now.year - 18, now.month, now.day);
+    final parsed = ContactValidator.tryParseBirthDate(
+      _birthDateController.text,
+      today: now,
+    );
+
     final selected = await showDatePicker(
       context: context,
-      initialDate: DateTime(now.year - 18, now.month, now.day),
+      initialDate: parsed ?? defaultDate,
       firstDate: DateTime(1900),
       lastDate: DateTime(now.year, now.month, now.day),
     );
@@ -109,69 +239,91 @@ class _AddContactScreenState extends State<AddContactScreen> {
           '${selected.year.toString().padLeft(4, '0')}-'
           '${selected.month.toString().padLeft(2, '0')}-'
           '${selected.day.toString().padLeft(2, '0')}';
+      _clearError('birthDate');
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return ContactBookScaffold(
-      title: 'Dodaj osobę',
-      currentIndex: 0,
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          _buildField(
-            controller: _firstNameController,
-            label: 'Imię',
-            errorKey: 'firstName',
-            textInputAction: TextInputAction.next,
-          ),
-          _buildField(
-            controller: _lastNameController,
-            label: 'Nazwisko',
-            errorKey: 'lastName',
-            textInputAction: TextInputAction.next,
-          ),
-          _buildField(
-            controller: _birthDateController,
-            label: 'Data urodzenia (RRRR-MM-DD)',
-            errorKey: 'birthDate',
-            suffixIcon: IconButton(
-              onPressed: _selectBirthDate,
-              icon: const Icon(Icons.calendar_month),
-              tooltip: 'Wybierz datę',
+    return PopScope(
+      canPop: !_hasUnsavedData,
+      onPopInvokedWithResult: (didPop, result) async {
+        if (didPop) {
+          return;
+        }
+        final shouldDiscard = await _confirmDiscard();
+        if (shouldDiscard && mounted) {
+          Navigator.of(this.context).pop();
+        }
+      },
+      child: ContactBookScaffold(
+        title: 'Dodaj osobę',
+        currentIndex: 0,
+        confirmBeforeNavigate: _confirmBeforeNavigate,
+        body: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            _buildField(
+              controller: _firstNameController,
+              label: 'Imię',
+              errorKey: 'firstName',
+              textInputAction: TextInputAction.next,
+              maxLength: ContactValidator.maxNameLength,
             ),
-            textInputAction: TextInputAction.next,
-          ),
-          _buildField(
-            controller: _phoneNumberController,
-            label: 'Numer telefonu',
-            errorKey: 'phoneNumber',
-            keyboardType: TextInputType.phone,
-            textInputAction: TextInputAction.next,
-          ),
-          _buildField(
-            controller: _emailController,
-            label: 'E-mail',
-            errorKey: 'email',
-            keyboardType: TextInputType.emailAddress,
-            textInputAction: TextInputAction.next,
-          ),
-          _buildField(
-            controller: _addressController,
-            label: 'Adres',
-            errorKey: 'address',
-            maxLines: 2,
-          ),
-          const SizedBox(height: 8),
-          FilledButton(
-            onPressed: _isSaving ? null : _saveContact,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              child: Text(_isSaving ? 'Zapisywanie...' : 'Zapisz'),
+            _buildField(
+              controller: _lastNameController,
+              label: 'Nazwisko',
+              errorKey: 'lastName',
+              textInputAction: TextInputAction.next,
+              maxLength: ContactValidator.maxNameLength,
             ),
-          ),
-        ],
+            _buildField(
+              controller: _birthDateController,
+              label: 'Data urodzenia (RRRR-MM-DD)',
+              errorKey: 'birthDate',
+              keyboardType: TextInputType.datetime,
+              inputFormatters: const [BirthDateInputFormatter()],
+              suffixIcon: IconButton(
+                onPressed: _selectBirthDate,
+                icon: const Icon(Icons.calendar_month),
+                tooltip: 'Wybierz datę',
+              ),
+              textInputAction: TextInputAction.next,
+              maxLength: 10,
+            ),
+            _buildField(
+              controller: _phoneNumberController,
+              label: 'Numer telefonu',
+              errorKey: 'phoneNumber',
+              keyboardType: TextInputType.phone,
+              textInputAction: TextInputAction.next,
+              maxLength: ContactValidator.maxPhoneLength,
+            ),
+            _buildField(
+              controller: _emailController,
+              label: 'E-mail',
+              errorKey: 'email',
+              keyboardType: TextInputType.emailAddress,
+              textInputAction: TextInputAction.next,
+              maxLength: ContactValidator.maxEmailLength,
+            ),
+            _buildField(
+              controller: _addressController,
+              label: 'Adres',
+              errorKey: 'address',
+              maxLines: 2,
+              maxLength: ContactValidator.maxAddressLength,
+            ),
+            const SizedBox(height: 8),
+            FilledButton(
+              onPressed: _isSaving ? null : _saveContact,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                child: Text(_isSaving ? 'Zapisywanie...' : 'Zapisz'),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -184,6 +336,8 @@ class _AddContactScreenState extends State<AddContactScreen> {
     TextInputAction? textInputAction,
     Widget? suffixIcon,
     int maxLines = 1,
+    int? maxLength,
+    List<TextInputFormatter>? inputFormatters,
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
@@ -194,10 +348,14 @@ class _AddContactScreenState extends State<AddContactScreen> {
           labelText: label,
           errorText: _errors[errorKey],
           suffixIcon: suffixIcon,
+          counterText: '',
         ),
         keyboardType: keyboardType,
         textInputAction: textInputAction,
         maxLines: maxLines,
+        maxLength: maxLength,
+        inputFormatters: inputFormatters,
+        onChanged: (_) => _clearError(errorKey),
       ),
     );
   }
