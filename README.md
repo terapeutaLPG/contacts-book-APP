@@ -56,3 +56,6 @@ adb install -r build\app\outputs\flutter-apk\app-release.apk
 ## Testy
 
 Testy obejmują walidację wszystkich wymaganych danych, obsługę daty, sortowanie według polskiego alfabetu, ochronę przed utratą niezapisanych danych, duplikaty, zapis, edycję i usuwanie kontaktów w SQLite oraz podstawową nawigację interfejsu.
+
+
+<img width="407" height="908" alt="image" src="https://github.com/user-attachments/assets/e364d823-a664-4641-b12a-d1dfb17eb60e" />
